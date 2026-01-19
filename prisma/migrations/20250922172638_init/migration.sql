@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "public"."Chat" ADD COLUMN     "lastMessageAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;

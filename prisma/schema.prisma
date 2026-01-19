@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model MessageReaction {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  userId    Int
+  emoji     String   // store the emoji itself
+  reactedAt DateTime @default(now())
+
+  message   Message  @relation(fields: [messageId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model User {
+  id               Int             @id @default(autoincrement())
+  fullName         String
+  email            String          @unique
+  phone            String          @unique
+  password         String
+  createdAt        DateTime        @default(now())
+  avatarUrl        String?
+  bio              String?
+  isOnline         Boolean         @default(false)
+  lastSeen         DateTime?
+  chatMemberships  ChatMember[]    @relation("ChatMemberships")
+  sentRequests     FriendRequest[] @relation("SentRequests")
+  receivedRequests FriendRequest[] @relation("ReceivedRequests")
+  friendOf         Friendship[]    @relation("FriendOf")
+  friendships      Friendship[]    @relation("UserFriendships")
+  messages         Message[]       @relation("UserMessages")
+  MessageRead      MessageRead[]
+  reactions        MessageReaction[]
+}
+
+model FriendRequest {
+  id        Int           @id @default(autoincrement())
+  fromId    Int
+  toId      Int
+  status    RequestStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  from      User          @relation("SentRequests", fields: [fromId], references: [id])
+  to        User          @relation("ReceivedRequests", fields: [toId], references: [id])
+}
+
+model Friendship {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  friendId  Int
+  createdAt DateTime @default(now())
+  friend    User     @relation("FriendOf", fields: [friendId], references: [id])
+  user      User     @relation("UserFriendships", fields: [userId], references: [id])
+}
+
+model Chat {
+  id        Int          @id @default(autoincrement())
+  name      String?
+  isGroup   Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  lastMessageAt DateTime  @default(now())
+  members   ChatMember[] @relation("ChatMemberships")
+  messages  Message[]
+}
+
+model ChatMember {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  chatId   Int
+  role     ChatRole @default(MEMBER)
+  lastSeen DateTime @default(now())
+  chat     Chat     @relation("ChatMemberships", fields: [chatId], references: [id])
+  user     User     @relation("ChatMemberships", fields: [userId], references: [id])
+}
+
+model Message {
+  id        Int           @id @default(autoincrement())
+  chatId    Int
+  senderId  Int
+  content   String?
+  fileUrl   String?
+  status    MessageStatus @default(SENT) // ✅ sent | delivered | read
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  // ✅ For read receipts
+  seenBy MessageRead[]
+
+  // ✅ For reply feature
+  replyToId Int?
+  replyTo   Message?  @relation("MessageReplies", fields: [replyToId], references: [id])
+  replies   Message[] @relation("MessageReplies")
+
+  // ✅ Relations
+  chat   Chat @relation(fields: [chatId], references: [id])
+  sender User @relation("UserMessages", fields: [senderId], references: [id])
+  reactions        MessageReaction[]
+}
+
+model MessageRead {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  userId    Int
+  seenAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum ChatRole {
+  MEMBER
+  ADMIN
+  OWNER
+}
